@@ -11,7 +11,7 @@ from typing import List, Optional, Tuple
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from .kicad_cli import KiCadCliError, run_kicad_cli
+from .kicad_cli import KiCadCliError, kicad_version, run_kicad_cli
 
 
 class Side(Enum):
@@ -115,6 +115,11 @@ def renderBoard(
 
         if not plan.orthographic:
             cmd += ["--perspective"]
+
+        # Older versions use the board colors by default and their option
+        # expects a value
+        if kicad_version() >= (10, 0, 5):
+            cmd += ["--use-board-stackup-colors"]
 
         cmd.append(boardFile)
 

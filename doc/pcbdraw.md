@@ -111,8 +111,9 @@ the following options:
 - `--height INTEGER` Render canvas height in pixels (before cropping)
 
 The component 3D models are taken from the board settings and KiCAD parameters.
-The board thickness and color is also taken from the board file. The rendered
-image is automatically cropped to the board bounds.
+The board thickness and color is also taken from the board file (the color from
+the board stackup; without it, KiCad's default color is used). The rendered image
+is automatically cropped to the board bounds.
 
 Rendering works on all platforms where `kicad-cli` is available (Linux, macOS,
 Windows). Requires a supported KiCad 9 or 10 installation.

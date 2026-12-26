@@ -4,8 +4,11 @@ import ast
 import os
 import shutil
 import subprocess
+from pathlib import Path
+
 import pytest
 from lxml import etree
+from PIL import Image, ImageStat
 
 from pcbdraw.create_template import extract_board_footprints
 from pcbdraw.kicad_cli import export_footprint_svg, load_board_scene
@@ -177,6 +180,31 @@ class TestRender:
         )
         assert result.returncode == 0, f"stderr: {result.stderr.decode()}"
         assert output.exists()
+
+    def test_render_uses_board_colors(self, board_path, tmp_path):
+        # The board has no stackup, so it is rendered with the default green
+        text = Path(board_path).read_text(encoding="utf-8")
+        assert text.count("(setup") == 1
+        black = tmp_path / "black.kicad_pcb"
+        black.write_text(text.replace("(setup", """(setup (stackup
+            (layer "F.Mask" (type "Top Solder Mask") (color "Black") (thickness 0.01))
+            (layer "F.Cu" (type "copper") (thickness 0.035))
+            (layer "dielectric 1" (type "core") (thickness 1.51) (material "FR4"))
+            (layer "B.Cu" (type "copper") (thickness 0.035))
+            (layer "B.Mask" (type "Bottom Solder Mask") (color "Black") (thickness 0.01))
+            (copper_finish "None") (dielectric_constraints no))"""), encoding="utf-8")
+
+        brightness = []
+        for index, board in enumerate((board_path, black)):
+            output = tmp_path / f"render-{index}.png"
+            result = subprocess.run(
+                ["pcbdraw", "render", "--renderer", "normal", str(board), str(output)],
+                capture_output=True, timeout=300,
+            )
+            assert result.returncode == 0, f"stderr: {result.stderr.decode()}"
+            with Image.open(output) as image:
+                brightness.append(ImageStat.Stat(image.convert("L")).median[0])
+        assert brightness[1] < brightness[0] - 20
 
 
 @requires_kicad
