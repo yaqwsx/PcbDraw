@@ -58,8 +58,9 @@ initial_components:
 
 ## Handlebars template
 
-To specify HTML output you can use a [Handlebar](https://handlebarsjs.com/)
-template. The template is fed with a data structure like this:
+To specify HTML output you can use a template written in a subset of the
+[Handlebars](https://handlebarsjs.com/) language (see below). The template is fed
+with a data structure like this:
 
 ```{.json}
 {
@@ -84,3 +85,31 @@ template. The template is fed with a data structure like this:
 ```
 
 There can be multiple `step` and `comment` sections.
+
+The following Handlebars features are supported:
+
+- `{{value}}` inserts an HTML-escaped value, `{{{value}}}` or `{{& value}}`
+  inserts the value as is (use it for `content` and `comment`, which are already
+  HTML),
+- `{{#if value}}...{{else}}...{{/if}}` and
+  `{{#unless value}}...{{else}}...{{/unless}}`; the `{{else}}` part is optional.
+  Missing values, `0`, empty strings, lists and dictionaries are considered
+  false,
+- `{{#each values}}...{{else}}...{{/each}}` iterates over a list or values of a
+  dictionary. The optional `{{else}}` part is used when there are no items,
+- `{{! comment }}` and `{{!-- comment --}}`.
+
+A value is a name (letters, digits and underscores) or a dotted path, e.g.,
+`this.img` or `items.length`. Inside `{{#each}}`, names refer to the current
+item, which is also available as `this`. Use `../` to reach the values outside
+the loop, e.g., `{{../items.length}}`. A missing value renders as an empty
+string.
+
+Nothing else is supported: namely partials, `{{#with}}`, `{{else if}}`, custom
+helpers, `@index` and other `@` variables, literals, `{{value.[0]}}` and
+whitespace control via `~`. Using them makes the rendering fail with an error.
+Note that older versions of PcbDraw supported some of these features, so custom
+templates using them have to be adjusted.
+
+See [the bundled template](../pcbdraw/resources/templates/simple.handlebars) for
+a starting point for custom templates.

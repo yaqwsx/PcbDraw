@@ -10,7 +10,6 @@ from itertools import chain
 from typing import List, Optional, Any, Tuple, Dict
 
 import click
-import pybars  # type: ignore
 import yaml
 
 import mistune
@@ -19,6 +18,7 @@ from mistune.plugins.table import table as plugin_table
 from mistune.renderers.markdown import MarkdownRenderer
 
 from .component_references import expand_reference_ranges
+from .html_template import render_template
 from .plot import find_data_file, get_global_datapaths
 
 PKG_BASE = os.path.dirname(__file__)
@@ -250,8 +250,7 @@ def generate_html(template: str, input: List[Dict[str, Any]]) -> bytes:
     input_dict = {
         "items": input
     }
-    template_fn = pybars.Compiler().compile(template)
-    return template_fn(input_dict).encode("utf-8")  # type: ignore
+    return render_template(template, input_dict).encode("utf-8")
 
 def generate_markdown(input: List[Dict[str, Any]]) -> bytes:
     output = ""

@@ -1,5 +1,7 @@
 """Tests for the populate module's mistune 3 integration."""
 
+import os
+
 import mistune
 from mistune.renderers.markdown import MarkdownRenderer
 
@@ -9,6 +11,9 @@ from pcbdraw.populate import (
     load_content,
     pcbdraw_plugin,
     PCBDRAW_PATTERN,
+    PKG_BASE,
+    generate_html,
+    read_template,
 )
 
 
@@ -150,3 +155,28 @@ class TestLoadContent:
         header, content = load_content(str(f))
         assert header is None
         assert "# Just markdown" in content
+
+
+class TestGenerateHtml:
+    def test_bundled_template(self):
+        renderer = Renderer(mistune.HTMLRenderer, [])
+        content = "# Příliš & co\n\n[[front|R1]]\n\n- Solder **R1**\n- Check\n\nDone\n"
+        parsed = parse_content(renderer, content)
+        images = iter(['img/1.png', 'img/"2".png'])
+        for item in _steps(parsed):
+            for step in item["steps"]:
+                step["img"] = next(images)
+
+        template = read_template(
+            os.path.join(PKG_BASE, "resources", "templates", "simple.handlebars"))
+        html = generate_html(template, parsed).decode("utf-8")
+
+        assert "{{" not in html
+        # Generated HTML is inserted as is, attributes are escaped
+        assert "<h1>Příliš &amp; co</h1>" in html
+        assert '<figcaption class="figure-caption">Solder <strong>R1</strong></figcaption>' in html
+        assert '<img src="img/1.png"' in html
+        assert '<img src="img/&quot;2&quot;.png"' in html
+        assert html.count("<figure ") == 2
+        assert html.count('<div class="col-md-12">') == len(parsed) - len(_steps(parsed))
+        assert html.index("<h1>") < html.index("img/1.png") < html.index("<p>Done</p>")

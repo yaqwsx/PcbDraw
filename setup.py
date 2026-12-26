@@ -27,7 +27,6 @@ setuptools.setup(
         "numpy",
         "lxml",
         "mistune>=3.0",
-        "pybars3",
         "pyyaml",
         "svgpathtools==1.4.1",
         "Pillow>=9.0",
