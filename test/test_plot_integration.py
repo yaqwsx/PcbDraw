@@ -151,21 +151,6 @@ class TestRender:
         assert result.returncode == 0, f"stderr: {result.stderr.decode()}"
         assert output.exists()
 
-
-@requires_kicad
-def test_board_scene_contains_electrical_annotations(board_path):
-    scene = load_board_scene(board_path)
-
-    assert scene.components
-    assert scene.pads
-    assert scene.nets
-    assert any(pad.net for pad in scene.pads.values())
-    assert any(track.net for track in scene.tracks)
-    assert scene.zones
-    assert scene.vias
-    assert all(pad.outline and pad.layers for pad in scene.pads.values())
-    assert all(component.bbox.width >= 0 for component in scene.components.values())
-
     def test_render_back(self, board_path, tmp_path):
         output = tmp_path / "render.png"
         result = subprocess.run(
@@ -192,6 +177,21 @@ def test_board_scene_contains_electrical_annotations(board_path):
         )
         assert result.returncode == 0, f"stderr: {result.stderr.decode()}"
         assert output.exists()
+
+
+@requires_kicad
+def test_board_scene_contains_electrical_annotations(board_path):
+    scene = load_board_scene(board_path)
+
+    assert scene.components
+    assert scene.pads
+    assert scene.nets
+    assert any(pad.net for pad in scene.pads.values())
+    assert any(track.net for track in scene.tracks)
+    assert scene.zones
+    assert scene.vias
+    assert all(pad.outline and pad.layers for pad in scene.pads.values())
+    assert all(component.bbox.width >= 0 for component in scene.components.values())
 
 
 @requires_kicad

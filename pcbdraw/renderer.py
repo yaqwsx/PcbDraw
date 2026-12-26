@@ -30,11 +30,7 @@ class RenderAction:
     height: int = 900
 
 
-def _find_board_bbox(image: Image.Image) -> Optional[Tuple[int, int, int, int]]:
-    """
-    Detect the board region in the rendered image using edge detection.
-    Returns (left, top, right, bottom) or None if nothing found.
-    """
+def _find_edges_bbox(image: Image.Image) -> Optional[Tuple[int, int, int, int]]:
     edges = image.convert("L") \
         .filter(ImageFilter.FIND_EDGES) \
         .point(lambda p: 255 if p > 127 else 0)
@@ -46,6 +42,30 @@ def _find_board_bbox(image: Image.Image) -> Optional[Tuple[int, int, int, int]]:
         return None
     a, b, c, d = box
     return a + margin, b + margin, c + margin + 1, d + margin + 1
+
+
+def _find_board_bbox(image: Image.Image) -> Optional[Tuple[int, int, int, int]]:
+    """
+    Detect the board region in the rendered image using edge detection and, if
+    the background is transparent, also the alpha channel.
+    Returns (left, top, right, bottom) or None if nothing found.
+    """
+    edges = _find_edges_bbox(image)
+    if image.mode != "RGBA":
+        return edges
+    alpha = image.getchannel("A")
+    if np.asarray(alpha).min() == 255:
+        return edges
+
+    # Edges miss dark boards. The alpha threshold excludes shadows of the
+    # raytracer, but also highly translucent components, which edges can find.
+    opaque = alpha.point(lambda p: 255 if p > 127 else 0).getbbox()
+    if opaque is None or edges is None:
+        return opaque or edges
+    return (
+        min(opaque[0], edges[0]), min(opaque[1], edges[1]),
+        max(opaque[2], edges[2]), max(opaque[3], edges[3]),
+    )
 
 
 def _make_transparent(image: Image.Image) -> Image.Image:
