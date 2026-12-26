@@ -1,7 +1,8 @@
 import pytest
 from PIL import Image, ImageDraw
 
-from pcbdraw.renderer import _find_board_bbox
+from pcbdraw import renderer
+from pcbdraw.renderer import RenderAction, _find_board_bbox, renderBoard
 
 BOARD = (40, 30, 160, 90)
 
@@ -45,3 +46,20 @@ def test_opaque_background_uses_edges():
 
 def test_empty_image():
     assert _find_board_bbox(Image.new("RGBA", (200, 120), (0, 0, 0, 0))) is None
+
+
+@pytest.mark.parametrize("version, expected", [
+    ((9, 0, 9), False), ((10, 0, 4), False), ((10, 0, 5), True), ((10, 99, 0), True),
+])
+def test_board_colors_are_requested_when_not_default(monkeypatch, version, expected):
+    commands = []
+
+    def run(cmd, **kwargs):
+        commands.append(cmd)
+        _draw_board((0, 0, 0, 0), (18, 18, 18)).save(cmd[cmd.index("--output") + 1])
+
+    monkeypatch.setattr(renderer, "kicad_version", lambda: version)
+    monkeypatch.setattr(renderer, "run_kicad_cli", run)
+    renderBoard("board.kicad_pcb", RenderAction())
+    assert ("--use-board-stackup-colors" in commands[0]) == expected
+    assert commands[0][-1] == "board.kicad_pcb"
