@@ -1,11 +1,17 @@
+import re
 import sys
 from dataclasses import dataclass
-from typing import Tuple, Optional, Any, List
+from typing import Tuple, Optional, Any, List, Pattern, Sequence
 
 import click
 
 from .click_utils import report_kicad_cli_errors
-from .component_references import expand_reference_ranges
+from .component_references import (
+    build_component_matcher,
+    compile_component_patterns,
+    expand_reference_ranges,
+    split_regex_list,
+)
 from .create_template import libtemplate
 
 from . import __version__
@@ -67,6 +73,26 @@ class ComponentList(CommaList):
         return expand_reference_ranges(super().convert(value, param, ctx))
 
 
+class RegexList(click.ParamType):
+    name = "Comma separated regex list"
+
+    def convert(self, value: Any, param: Optional[click.Parameter],
+                ctx: Optional[click.Context]) -> List[Pattern[str]]:
+        if isinstance(value, list):
+            if all(isinstance(item, re.Pattern) for item in value):
+                return value
+            raw_patterns = [str(item) for item in value]
+        elif isinstance(value, str):
+            raw_patterns = split_regex_list(value)
+        else:
+            self.fail(f"Incorrect type of '{value}': {type(value)}", param, ctx)
+
+        try:
+            return compile_component_patterns(raw_patterns)
+        except re.error as err:
+            self.fail(f"Invalid regular expression: {err}", param, ctx)
+
+
 @dataclass
 class WarningStderrReporter:
     silent: bool
@@ -102,6 +128,8 @@ class WarningStderrReporter:
     help="Comma separated components or ranges (for example R1-R5) to highlight")
 @click.option("--filter", "-f", type=ComponentList(), default=None,
     help="Comma separated components or ranges to show; if omitted, show all")
+@click.option("--ignore-component", type=RegexList(), multiple=True, default=(),
+    help="Comma separated regular expressions (or repeated option) matching component references, libraries, or footprints to ignore")
 @click.option("--vcuts", "-v", type=KiCadLayerParam(), default=None,
     help="If layer specified, renders V-cuts from it")
 @click.option("--dpi", type=int, default=300,
@@ -130,6 +158,7 @@ class WarningStderrReporter:
 def plot(input: str, output: str, style: Optional[str], libs: List[str],
          placeholders: bool, remap: str, drill_holes: bool, side: str,
          mirror: bool, highlight: List[str], filter: Optional[List[str]],
+         ignore_component: Tuple[List[Pattern[str]], ...],
          vcuts: bool, dpi: int, margin: float, silent: bool, werror: bool,
          resistor_values: List[str], resistor_flip: List[str], components: bool,
          copper: bool, paste: bool, outline_width: float, show_lib_paths: bool) -> int:
@@ -168,8 +197,13 @@ def plot(input: str, output: str, style: Optional[str], libs: List[str],
         plotter.plot_plan.append(PlotVCuts(layer=vcuts))
 
     if components:
+        ignored_patterns = [
+            pattern for group in ignore_component for pattern in group
+        ]
         plotter.plot_plan.append(
-            build_plot_components(remap, highlight, filter, resistor_flip, resistor_values))
+            build_plot_components(
+                remap, highlight, filter, resistor_flip, resistor_values,
+                ignore_components=ignored_patterns))
     if placeholders:
         plotter.plot_plan.append(PlotPlaceholders())
 
@@ -185,7 +219,8 @@ def plot(input: str, output: str, style: Optional[str], libs: List[str],
     return 0
 
 def build_plot_components(remap: str, highlight: List[str], filter: Optional[List[str]],
-                          resistor_flip: List[str], resistor_values_input: List[str]) \
+                          resistor_flip: List[str], resistor_values_input: List[str],
+                          ignore_components: Optional[Sequence[Pattern[str]]] = None) \
                           -> PlotComponents:
     remapping = load_remapping(remap)
     def remapping_fun(ref: str, lib: str, name: str) -> Tuple[str, str]:
@@ -215,6 +250,8 @@ def build_plot_components(remap: str, highlight: List[str], filter: Optional[Lis
         def filter_fun(ref: str) -> bool:
             return ref in filter_set
         plot_components.filter = filter_fun
+    if ignore_components:
+        plot_components.ignore = build_component_matcher(ignore_components)
     if highlight is not None:
         highlight_set = set(highlight)
         def highlight_fun(ref: str) -> bool:

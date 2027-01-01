@@ -474,3 +474,78 @@ class TestGetBoardPolygon:
         # The two source paths form one contour without polygon decomposition.
         assert d.count("M") == 1
         assert d.count("L") == 2
+
+
+class TestPlotComponentsIgnore:
+    def test_ignored_component_is_skipped_without_warning(self):
+        from pcbdraw.component_references import (
+            build_component_matcher,
+            compile_component_patterns,
+        )
+        from pcbdraw.kicad_formats import Component, Point
+
+        class DummyPlotter:
+            def __init__(self):
+                self.warnings = []
+                self.appended = []
+
+            def unique_prefix(self):
+                return "p"
+
+            def _get_model_file(self, lib, name):
+                return None
+
+            def yield_warning(self, warning_type, message):
+                self.warnings.append((warning_type, message))
+
+            def append_component_element(self, elem):
+                self.appended.append(elem)
+
+        plotter = DummyPlotter()
+        components = PlotComponents(
+            ignore=build_component_matcher(
+                compile_component_patterns(["kibuzzard", "mechanical"])
+            )
+        )
+        components._plotter = plotter
+        components._prefix = "p"
+        components._used_components = {}
+
+        ignored_front = Component(
+            reference="G***",
+            library="kibuzzard",
+            footprint="badge_text",
+            value="",
+            position=Point(0, 0),
+            rotation_degrees=0.0,
+            side="front",
+            properties={},
+        )
+        ignored_back = Component(
+            reference="H1",
+            library="Custom",
+            footprint="mechanical_hole",
+            value="",
+            position=Point(0, 0),
+            rotation_degrees=0.0,
+            side="back",
+            properties={},
+        )
+        kept = Component(
+            reference="R1",
+            library="Resistor_SMD",
+            footprint="R_0603",
+            value="10k",
+            position=Point(0, 0),
+            rotation_degrees=0.0,
+            side="front",
+            properties={},
+        )
+
+        components._append_component(ignored_front)
+        components._append_component(ignored_back, template_suffix=".back")
+        components._append_component(kept)
+
+        assert plotter.warnings == [
+            ("component", "Component Resistor_SMD:R_0603 has no footprint.")
+        ]

@@ -34,6 +34,9 @@ has the following options:
   designators to highlight
 - `-f, --filter COMMA SEPARATED LIST` Comma separated list of component designators
   to show, if not specified, show all
+- `--ignore-component REGEX LIST` Comma separated list of regular expressions
+  (or repeated option) matching component references, libraries, or footprints
+  (including `library:footprint`) to ignore during plotting
 - `-v, --vcuts KICAD LAYER` If layer is specified, renders V-cuts from it
 - `--resistor-values COMMA SEPARATED LIST` Comma separated colon delimited
   key-value pairs for manually setting a resistor's value, used for through-hole

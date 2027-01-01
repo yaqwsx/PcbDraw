@@ -932,6 +932,7 @@ class PlacedComponentInfo:
 @dataclass
 class PlotComponents(PlotInterface):
     filter: Callable[[str], bool] = lambda x: True # Components to show
+    ignore: Callable[[str, str, str], bool] = lambda ref, lib, name: False # Components to ignore
     highlight: Callable[[str], bool] = lambda x: False # References to highlight
     remapping: Callable[[str, str, str], Tuple[str, str]] = lambda ref, lib, name: (lib, name)
     resistor_values: Dict[str, ResistorValue] = field(default_factory=dict)
@@ -959,7 +960,7 @@ class PlotComponents(PlotInterface):
         ref = component.reference
         value = component.value
         properties = component.properties
-        if not self.filter(ref) or name == "":
+        if not self.filter(ref) or name == "" or self.ignore(ref, lib, component.footprint):
             return
         # Override resistor values
         if ref in self.resistor_values:
